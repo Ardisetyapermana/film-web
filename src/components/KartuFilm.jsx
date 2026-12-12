@@ -1,6 +1,8 @@
 /** @format */
 
-export default function KartuFilm({ judul, sutradara, tahun, genre, rating }) {
+import { memo } from 'react';
+
+function KartuFilm({ judul, sutradara, tahun, genre, rating }) {
   return (
     <div className='rounded-lg bg-white p-4 shadow'>
       <h3 className='text-lg font-bold'>
@@ -16,3 +18,5 @@ export default function KartuFilm({ judul, sutradara, tahun, genre, rating }) {
     </div>
   );
 }
+
+export default memo(KartuFilm);

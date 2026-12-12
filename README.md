@@ -1,31 +1,253 @@
-<!-- @format -->
+# CineList (`film-web`)
 
-# CineList (film-frontend)
+Aplikasi katalog film full-stack yang dikembangkan secara bertahap untuk mata kuliah Pemrograman Web:
 
-Aplikasi katalog film berbasis React + Vite + Tailwind CSS.
-Proyek ini dikembangkan bertahap sampai Pekan 14 menjadi aplikasi fullstack.
+- **Frontend**: React 19, Vite 8, Tailwind CSS v4, React Router v7, dan Vitest 5.
+- **Backend**: NestJS 12, Prisma ORM 6, dan PostgreSQL (`backend/`).
 
-## Halaman
+Repository: `https://github.com/Ardisetyapermana/film-web`
 
-- Dashboard (ringkasan + grid kartu)
-- Daftar Film (tabel)
-- Tambah Film (form)
+## Daftar Isi
 
-## Screenshot
+1. [Struktur Proyek](#struktur-proyek)
+2. [Cara Menjalankan Proyek](#cara-menjalankan-proyek)
+3. [Week 4 & 6 — Frontend React & Tailwind CSS](#week-4--6--frontend-react--tailwind-css)
+4. [Week 9 & 10 — Backend REST API (NestJS + Prisma + PostgreSQL)](#week-9--10--backend-rest-api-nestjs--prisma--postgresql)
+5. [Week 12 — Testing + Optimisasi Performa Frontend](#week-12--testing--optimisasi-performa-frontend)
 
-### Desktop
+---
 
-![Dashboard MObile](docs/mobile-view-1.png)
-![Dashboard MObile](docs/mobile-view-2.png)
-![Dashboard MObile](docs/mobile-view-3.png)
-![Dashboard MObile](docs/mobile-view-4.png)▐
+## Struktur Proyek
 
-### web
+```text
+film-web/
+├─ src/
+│  ├─ components/        # Navbar, KartuFilm (React.memo), FormFilm, dll.
+│  ├─ data/              # Dataset awal katalog film (filmAwal.js)
+│  ├─ hooks/             # Custom hook useDebounce.js
+│  ├─ pages/             # Dashboard, DaftarFilm (lazy), TambahFilm (lazy)
+│  └─ utils/             # Fungsi murni (filmUtils.js) & unit test (filmUtils.test.js)
+├─ backend/              # REST API NestJS + Prisma + PostgreSQL
+├─ docs/
+│  ├─ screenshots/       # Screenshot Week 12 (unit test, Lighthouse, desktop & mobile)
+│  └─ *.png              # Screenshot Week 4–6 & Week 9–10
+├─ public/
+│  └─ robots.txt
+└─ README.md
+```
 
-![Dashboard web](docs/web-view-1.png)
-![Dashboard web](docs/web-view-2.png)
-![Dashboard web](docs/web-view-3.png)
+---
 
-## Alasan memilih Tailwind CSS
+## Cara Menjalankan Proyek
 
-Saya memilih Tailwind CSS karena aplikasi CineList berfokus pada tampilan kartu dan tabel yang perlu disesuaikan desainnya (tema film). Tailwind berbasis utility class sehingga styling bisa dilakukan langsung di JSX tanpa file CSS terpisah, cocok dengan arsitektur component React. Prefix responsif seperti sm:, md:, dan lg: memudahkan layout menyesuaikan mobile dan desktop. Berbeda dengan Bootstrap yang tampilannya sudah jadi dan cenderung seragam, Tailwind memberi kebebasan desain, dan hanya class yang dipakai yang masuk ke build akhir.
+### Frontend
+```bash
+npm install
+npm run dev       # http://localhost:5173
+npm test          # Menjalankan unit test Vitest
+npm run build     # Build produksi
+```
+
+### Backend
+```bash
+cd backend
+npm install
+npx prisma generate
+npx prisma migrate dev
+npm run start:dev # http://localhost:3000
+```
+
+---
+
+## Week 4 & 6 — Frontend React & Tailwind CSS
+
+Pembangunan frontend aplikasi **CineList** menggunakan React + Vite + Tailwind CSS + React Router dengan 3 halaman utama:
+
+- **Dashboard**: ringkasan statistik (total film, rata-rata rating, rating tertinggi) + grid kartu film.
+- **Daftar Film**: tampilan tabel katalog film.
+- **Tambah Film**: form controlled untuk menambah film baru.
+- **Navbar Responsif**: menu horizontal di desktop dan tombol hamburger (`☰`) di mobile.
+
+### Alasan Memilih Tailwind CSS
+
+Saya memilih Tailwind CSS karena aplikasi CineList berfokus pada tampilan kartu dan tabel yang perlu disesuaikan desainnya (tema film). Tailwind berbasis utility class sehingga styling bisa dilakukan langsung di JSX tanpa file CSS terpisah, cocok dengan arsitektur component React. Prefix responsif seperti `sm:`, `md:`, dan `lg:` memudahkan layout menyesuaikan mobile dan desktop. Berbeda dengan Bootstrap yang tampilannya sudah jadi dan cenderung seragam, Tailwind memberi kebebasan desain, dan hanya class yang dipakai yang masuk ke build akhir.
+
+### Screenshot Tampilan Mobile (Week 6)
+
+![Dashboard Mobile 1](docs/mobile-view-1.png)
+![Dashboard Mobile 2](docs/mobile-view-2.png)
+![Dashboard Mobile 3](docs/mobile-view-3.png)
+![Dashboard Mobile 4](docs/mobile-view-4.png)
+
+### Screenshot Tampilan Desktop (Week 6)
+
+![Dashboard Desktop 1](docs/web-view-1.png)
+![Dashboard Desktop 2](docs/web-view-2.png)
+![Dashboard Desktop 3](docs/web-view-3.png)
+
+---
+
+## Week 9 & 10 — Backend REST API (NestJS + Prisma + PostgreSQL)
+
+Pembangunan backend NestJS yang terhubung permanen ke PostgreSQL menggunakan Prisma ORM dengan entitas utama **Film** (`id`, `judul`, `sutradara`, `tahun`, `genre`, `rating`, `createdAt`, `updatedAt`).
+
+### Ringkasan Alur Komponen
+
+```text
+Postman → Controller → Service → PrismaService → PostgreSQL
+```
+
+### Daftar Endpoint API
+
+| Method | Endpoint | Keterangan |
+|---|---|---|
+| `GET` | `/film` | Menampilkan semua film |
+| `GET` | `/film/:id` | Menampilkan satu film berdasarkan ID |
+| `GET` | `/film/statistik` | Menampilkan total film, rata-rata rating, dan rating tertinggi |
+| `POST` | `/film` | Menambah film baru |
+| `PATCH` | `/film/:id` | Memperbarui sebagian data film |
+| `DELETE` | `/film/:id` | Menghapus film berdasarkan ID |
+
+### 1. Siapkan Database PostgreSQL (`film_db`)
+
+```sql
+CREATE DATABASE film_db;
+```
+
+![Database film_db di pgAdmin](docs/01-database-film_db-pgadmin.png)
+
+### 2. Install Prisma & Rancang Model `Film`
+
+```bash
+npm install prisma@6 --save-dev
+npm install @prisma/client@6
+npx prisma init
+```
+
+Konfigurasi `.env` (mengacu pada `backend/.env.example`, tidak di-commit ke Git):
+
+```env
+DATABASE_URL="postgresql://postgres:PASSWORD@localhost:5432/film_db?schema=public"
+```
+
+![Schema Prisma model Film](docs/02-schema-prisma-model-film.png)
+
+### 3. Jalankan Migrasi Awal
+
+```bash
+npx prisma migrate dev --name init
+```
+
+![Migrasi Prisma](docs/03-migrasi-prisma-migrate-dev.png)
+![Prisma Studio tabel Film](docs/04-prisma-studio-tabel-film.png)
+
+### 4. Buat `PrismaService` & Hubungkan ke REST API
+
+```bash
+nest g module prisma
+nest g service prisma
+nest g module film
+nest g controller film
+nest g service film
+```
+
+- `PrismaService` meng-extend `PrismaClient`, membuka koneksi saat module start dan menutupnya saat shutdown.
+- `PrismaModule` bersifat `@Global()` dan mengekspor `PrismaService`.
+- `FilmService` menyuntikkan `PrismaService` lewat constructor dan memakai `this.prisma.film.*`.
+- `FilmController` meneruskan request HTTP ke `FilmService`.
+
+![Server berjalan dan route terdaftar](docs/05-server-berjalan-route-terdaftar.png)
+
+### 5. Pengujian CRUD dengan Postman
+
+- **Create (`POST /film`) — 201 Created:**
+  ![POST film](docs/06-create-post-film-201.png)
+- **Read (`GET /film`) — 200 OK:**
+  ![GET semua film](docs/07-read-get-semua-film.png)
+- **Update (`PATCH /film/4`) — 200 OK (`rating: 7.0`):**
+  ![PATCH film](docs/08-update-patch-film-rating-7.png)
+  ![GET setelah update](docs/09-read-setelah-update.png)
+- **Delete (`DELETE /film/4`) — 200 OK:**
+  ![DELETE film](docs/10-delete-film-id-4.png)
+  ![GET setelah delete](docs/11-read-setelah-delete-kosong.png)
+
+---
+
+## Week 12 — Testing + Optimisasi Performa Frontend
+
+Fokus pekan ini adalah menerapkan unit testing pada fungsi logika murni menggunakan **Vitest**, mengaudit performa halaman utama dengan **Chrome Lighthouse**, menerapkan optimisasi performa pada React, lalu membandingkan hasil sebelum dan sesudah optimisasi.
+
+### 1. Fungsi JavaScript Murni & Kontrak Fungsinya (`src/utils/filmUtils.js`)
+
+| Fungsi | Yang Seharusnya Terjadi | Yang Tidak Seharusnya Terjadi |
+|---|---|---|
+| `hitungStatistikFilm(daftarFilm)` | Mengembalikan `{ total, rataRating, filmTerbaik }` dengan `rataRating` dibulatkan 1 desimal dan `filmTerbaik` berdasar rating tertinggi. Jika array kosong mengembalikan `{ total: 0, rataRating: 0, filmTerbaik: null }`. | Tidak boleh memutasi array asli, tidak menghasilkan `NaN` pada array kosong, dan tidak crash jika input bukan array (`null`/`undefined`). |
+| `validasiFilm(data)` | Mengembalikan `{ valid: true, errors: {} }` jika `judul`, `sutradara`, dan `genre` terisi (setelah trim), `tahun` bilangan bulat `1888–2030`, dan `rating` angka `0–10`. Mengembalikan objek `errors` per field jika invalid. | Tidak boleh meloloskan string kosong/spasi saja, rating `< 0` atau `> 10`, tahun tidak wajar / bukan bilangan bulat, atau melempar error jika input `null`/`undefined`. |
+| `filterFilm(daftarFilm, kataKunci, genreDipilih)` | Mengembalikan array baru berisi film yang `judul` atau `sutradara`-nya cocok dengan `kataKunci` (case-insensitive & trim spasi) serta sesuai `genreDipilih` (`Semua` menampilkan semua genre). | Tidak boleh membedakan huruf besar/kecil, tidak memutasi array asli, dan tidak error jika `daftarFilm` bukan array atau `kataKunci` bernilai `null`/`undefined`. |
+
+### 2. Unit Testing dengan Vitest (Arrange-Act-Assert)
+
+Pengujian ditulis di `src/utils/filmUtils.test.js` menggunakan **Vitest** dengan pola **Arrange-Act-Assert (AAA)** mencakup *happy path*, *edge case*, dan *invalid input* (total **11 test case**, seluruhnya lulus):
+
+- `hitungStatistikFilm`: 3 test case (perhitungan normal, daftar kosong, immutability + input `null`).
+- `validasiFilm`: 4 test case (data valid, string spasi saja, tahun/rating di luar batas, input `null`).
+- `filterFilm`: 4 test case (pencarian case-insensitive + trim, kombinasi kata kunci + genre, filter kosong/`Semua`, input `undefined` / tidak ada hasil).
+
+![Hasil Unit Test Vitest](docs/screenshots/01-unit-test-vitest.png)
+
+### 3. Audit Performa Sebelum Optimisasi (Chrome Lighthouse)
+
+Audit dijalankan pada build produksi halaman utama (`/`):
+- **Skor**: Performance **100**, Accessibility **100**, Best Practices **100**, SEO **82**.
+- **Metrik**: FCP `0.8 s`, LCP `0.8 s`, TBT `0 ms`, CLS `0`, Speed Index `0.8 s`, Total DOM Elements **135 elemen**.
+- **Rekomendasi Teratas Lighthouse**:
+  1. **Reduce unused JavaScript** (*Est savings of 48 KiB*) — seluruh halaman (`Dashboard`, `DaftarFilm`, `TambahFilm`) masih digabung ke satu bundle awal (`267.52 kB`).
+  2. **Render-blocking requests** (*Est savings of 150 ms*) — pemuatan stylesheet dan dependency tree awal.
+  3. **SEO (`meta-description` & `robots.txt`)** — dokumen belum memiliki `<meta name="description">` dan file `robots.txt` valid (skor SEO 82).
+
+![Lighthouse Sebelum Optimisasi](docs/screenshots/02-lighthouse-sebelum.png)
+
+### 4. Optimisasi Performa yang Diterapkan
+
+1. **Menghindari Render Ulang Berlebihan di React (`React.memo`, `useMemo`, `useCallback`)**:
+   - `KartuFilm` (`src/components/KartuFilm.jsx`) dibungkus `React.memo` agar kartu yang props-nya tidak berubah tidak ikut di-render ulang.
+   - `useMemo` diterapkan untuk `hitungStatistikFilm`, `daftarGenre`, `filterFilm`, dan pemotongan daftar di `Dashboard.jsx` & `DaftarFilm.jsx`.
+   - `useCallback` diterapkan untuk `tambahFilm` (`App.jsx`), `handleMuatLebihBanyak` (`Dashboard.jsx`), serta `handleUbahCari` & `handleUbahGenre` (`DaftarFilm.jsx`).
+2. **Debouncing pada Input Pencarian (`src/hooks/useDebounce.js`)**:
+   - Custom hook `useDebounce(value, 300)` menunda eksekusi `filterFilm` selama 300 ms setelah pengguna berhenti mengetik.
+3. **Load More & Pagination pada Daftar Data**:
+   - `Dashboard.jsx` hanya merender **6 kartu awal** dengan tombol **Muat Lebih Banyak**.
+   - `DaftarFilm.jsx` menerapkan **Pagination** 6 baris per halaman.
+4. **Code-Splitting (`React.lazy` + `Suspense`) & Perbaikan SEO**:
+   - `DaftarFilm` (`3.16 kB`) dan `TambahFilm` (`2.17 kB`) dimuat secara lazy di `App.jsx`.
+   - Menambahkan `lang="id"`, `<meta name="description">`, dan `public/robots.txt`.
+
+### 5. Perbandingan Audit Performa Sebelum vs Sesudah Optimisasi
+
+| Aspek / Metrik | Sebelum Optimisasi | Sesudah Optimisasi | Perubahan |
+|---|---|---|---|
+| **Performance (Lighthouse)** | 100 | 100 | Tetap optimal (FCP/LCP `0.8 s`, TBT `0 ms`, CLS `0`) |
+| **Accessibility** | 100 | 100 | Tetap optimal |
+| **Best Practices** | 100 | 100 | Tetap optimal |
+| **SEO** | 82 | **100** | **+18 poin** (`meta-description` & `robots.txt` valid) |
+| **Total DOM Elements (Halaman Utama)** | 135 elemen | **76 elemen** | **Berkurang 43,7%** berkat Load More (6 kartu awal) |
+| **Unused JavaScript (Lighthouse)** | 48 KiB | **46 KiB** | **Berkurang 2 KiB** berkat `React.lazy` code-splitting |
+| **Eksekusi Filter saat Mengetik (10 huruf)** | 10× eksekusi | **1× eksekusi** | **Berkurang 90%** berkat `useDebounce` 300 ms |
+
+![Lighthouse Sesudah Optimisasi](docs/screenshots/03-lighthouse-sesudah.png)
+
+**Mengapa perubahan tersebut berdampak:**
+- **Load More & Pagination** memangkas jumlah node DOM awal hampir setengahnya (`135 → 76` elemen) sehingga layout, paint, dan penggunaan memori jauh lebih ringan.
+- **`React.memo`, `useMemo`, dan `useCallback`** mencegah perhitungan ulang dan re-render komponen yang datanya tidak berubah.
+- **Debouncing (300 ms)** menghindari eksekusi filter di setiap ketikan huruf sehingga input pencarian tetap mulus.
+- **`React.lazy`** memisahkan kode halaman yang belum dibuka ke chunk terpisah agar tidak membebani muat awal halaman utama.
+
+### 6. Screenshot Tampilan Desktop & Mobile (Week 12)
+
+#### Desktop
+![Desktop Dashboard](docs/screenshots/04-desktop-dashboard.png)
+![Desktop Daftar Film](docs/screenshots/05-desktop-daftar-film.png)
+
+#### Mobile
+![Mobile Dashboard](docs/screenshots/06-mobile-dashboard.png)
+![Mobile Daftar Film](docs/screenshots/07-mobile-daftar-film.png)

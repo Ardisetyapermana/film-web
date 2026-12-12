@@ -1,61 +1,46 @@
 /** @format */
 
-import { useState } from 'react';
+import { lazy, Suspense, useCallback, useState } from 'react';
 import { Routes, Route } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Dashboard from './pages/Dashboard';
-import DaftarFilm from './pages/DaftarFilm';
-import TambahFilm from './pages/TambahFilm';
+import { FILM_AWAL } from './data/filmAwal';
+
+const DaftarFilm = lazy(() => import('./pages/DaftarFilm'));
+const TambahFilm = lazy(() => import('./pages/TambahFilm'));
 
 export default function App() {
-  const [daftarFilm, setDaftarFilm] = useState([
-    {
-      id: 1,
-      judul: 'Inception',
-      sutradara: 'Christopher Nolan',
-      tahun: 2010,
-      genre: 'Sci-Fi',
-      rating: 8.8,
-    },
-    {
-      id: 2,
-      judul: 'Parasite',
-      sutradara: 'Bong Joon-ho',
-      tahun: 2019,
-      genre: 'Thriller',
-      rating: 8.5,
-    },
-    {
-      id: 3,
-      judul: 'Laskar Pelangi',
-      sutradara: 'Riri Riza',
-      tahun: 2008,
-      genre: 'Drama',
-      rating: 7.8,
-    },
-  ]);
+  const [daftarFilm, setDaftarFilm] = useState(FILM_AWAL);
 
-  const tambahFilm = (filmBaru) =>
-    setDaftarFilm([...daftarFilm, { id: Date.now(), ...filmBaru }]);
+  const tambahFilm = useCallback((filmBaru) => {
+    setDaftarFilm((prev) => [...prev, { id: Date.now(), ...filmBaru }]);
+  }, []);
 
   return (
     <div className='min-h-screen bg-gray-100'>
       <Navbar />
       <main className='mx-auto max-w-6xl p-4'>
-        <Routes>
-          <Route
-            path='/'
-            element={<Dashboard daftarFilm={daftarFilm} />}
-          />
-          <Route
-            path='/film'
-            element={<DaftarFilm daftarFilm={daftarFilm} />}
-          />
-          <Route
-            path='/tambah'
-            element={<TambahFilm onTambah={tambahFilm} />}
-          />
-        </Routes>
+        <Suspense
+          fallback={
+            <p className='p-4 text-center text-sm text-gray-500'>
+              Memuat halaman...
+            </p>
+          }>
+          <Routes>
+            <Route
+              path='/'
+              element={<Dashboard daftarFilm={daftarFilm} />}
+            />
+            <Route
+              path='/film'
+              element={<DaftarFilm daftarFilm={daftarFilm} />}
+            />
+            <Route
+              path='/tambah'
+              element={<TambahFilm onTambah={tambahFilm} />}
+            />
+          </Routes>
+        </Suspense>
       </main>
     </div>
   );
