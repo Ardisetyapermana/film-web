@@ -1,63 +1,30 @@
 /** @format */
 
-const API_BASE_URL =
-  import.meta.env.VITE_API_URL || 'http://localhost:3000';
+import { requestJson } from './httpClient';
 
-async function parseJsonSafe(response) {
-  try {
-    return await response.json();
-  } catch {
-    return null;
-  }
+export function fetchSemuaDiary() {
+  return requestJson('/diary');
 }
 
-export async function fetchSemuaDiary() {
-  const response = await fetch(`${API_BASE_URL}/diary`);
-  if (!response.ok) {
-    throw new Error(`Gagal memuat diary tontonan (HTTP ${response.status}).`);
-  }
-  return response.json();
-}
-
-export async function createDiaryApi(payload) {
-  const response = await fetch(`${API_BASE_URL}/diary`, {
+export function createDiaryApi(payload) {
+  return requestJson('/diary', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
+    body: payload,
+    includeAuth: true,
   });
-  const data = await parseJsonSafe(response);
-  if (!response.ok) {
-    throw new Error(
-      data?.message || `Gagal mencatat entri diary (HTTP ${response.status}).`,
-    );
-  }
-  return data;
 }
 
-export async function updateDiaryApi(id, payload) {
-  const response = await fetch(`${API_BASE_URL}/diary/${id}`, {
+export function updateDiaryApi(id, payload) {
+  return requestJson(`/diary/${id}`, {
     method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
+    body: payload,
+    includeAuth: true,
   });
-  const data = await parseJsonSafe(response);
-  if (!response.ok) {
-    throw new Error(
-      data?.message || `Gagal memperbarui entri diary (HTTP ${response.status}).`,
-    );
-  }
-  return data;
 }
 
-export async function deleteDiaryApi(id) {
-  const response = await fetch(`${API_BASE_URL}/diary/${id}`, {
+export function deleteDiaryApi(id) {
+  return requestJson(`/diary/${id}`, {
     method: 'DELETE',
+    includeAuth: true,
   });
-  const data = await parseJsonSafe(response);
-  if (!response.ok) {
-    throw new Error(
-      data?.message || `Gagal menghapus entri diary (HTTP ${response.status}).`,
-    );
-  }
-  return data;
 }

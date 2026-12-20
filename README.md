@@ -15,6 +15,7 @@ Repository: `https://github.com/Ardisetyapermana/film-web`
 4. [Week 9 & 10 — Backend REST API (NestJS + Prisma + PostgreSQL)](#week-9--10--backend-rest-api-nestjs--prisma--postgresql)
 5. [Week 12 — Testing + Optimisasi Performa Frontend](#week-12--testing--optimisasi-performa-frontend)
 6. [Week 13 — Integrasi Layanan AI Berbasis API (Groq + Human-in-the-Loop)](#week-13--integrasi-layanan-ai-berbasis-api-groq--human-in-the-loop)
+7. [Pengembangan Lanjutan — Diary Kronologis, Integrasi TMDB, & Hardening](#pengembangan-lanjutan--diary-kronologis-integrasi-tmdb--hardening)
 
 ---
 
@@ -23,14 +24,29 @@ Repository: `https://github.com/Ardisetyapermana/film-web`
 ```text
 film-web/
 ├─ src/
-│  ├─ components/        # Navbar, KartuFilm (React.memo), FormFilm, dll.
-│  ├─ data/              # Dataset awal katalog film (filmAwal.js)
+│  ├─ components/        # Navbar, KartuFilm (React.memo), FormFilm, DetailFilmModal,
+│  │                     # DiaryEntryModal, LoginModal, AiAuthBar, ErrorBoundary
+│  ├─ constants/         # Daftar opsi bersama (genres.js)
+│  ├─ data/              # Dataset fallback katalog film (filmAwal.js)
 │  ├─ hooks/             # Custom hook useDebounce.js
-│  ├─ pages/             # Dashboard, DaftarFilm (lazy), TambahFilm (lazy)
+│  ├─ pages/             # Dashboard, DaftarFilm (lazy), Diary (lazy),
+│  │                     # RekomendasiAi (lazy), TambahFilm (lazy), NotFound
+│  ├─ services/          # httpClient.js (fetch terpusat + Bearer token),
+│  │                     # filmApi.js, diaryApi.js, aiApi.js
 │  └─ utils/             # Fungsi murni (filmUtils.js) & unit test (filmUtils.test.js)
-├─ backend/              # REST API NestJS + Prisma + PostgreSQL
+├─ backend/
+│  ├─ prisma/            # schema.prisma (Film 1→N DiaryEntry), migrations/, seed.mjs
+│  └─ src/
+│     ├─ ai/             # AiController, AiService (Groq), DTO & normalizer
+│     ├─ auth/           # AuthController, AuthService (scrypt + HMAC token), ApiAuthGuard
+│     ├─ common/         # security.middleware.ts (security headers & rate limiter)
+│     ├─ diary/          # DiaryController, DiaryService, DTO validasi
+│     ├─ film/           # FilmController, FilmService, DTO validasi
+│     ├─ integrations/   # IntegrationsModule & TmdbService (poster & metadata TMDB)
+│     └─ prisma/         # PrismaModule & PrismaService
 ├─ docs/
 │  ├─ screenshots/       # Screenshot Week 12 (unit test, Lighthouse, desktop & mobile)
+│  ├─ screenshots-pekan-13/ # Screenshot pengujian AI Week 13
 │  └─ *.png              # Screenshot Week 4–6 & Week 9–10
 ├─ public/
 │  └─ robots.txt
@@ -45,17 +61,28 @@ film-web/
 ```bash
 npm install
 npm run dev       # http://localhost:5173
-npm test          # Menjalankan unit test Vitest
+npm run lint      # ESLint check
+npm test          # Menjalankan unit test Vitest (13 test case)
 npm run build     # Build produksi
 ```
 
 ### Backend
+Salin `backend/.env.example` menjadi `backend/.env` dan lengkapi variabel berikut:
+- `DATABASE_URL` — koneksi PostgreSQL `film_db`
+- `GROQ_API_KEY` & `GROQ_MODEL` (default: `openai/gpt-oss-120b`) — untuk fitur AI Ekstrak & Kurator
+- `TMDB_API_KEY` — TMDB API key v3 atau Read Access Token v4 untuk poster & metadata film
+- `AUTH_SECRET` — secret HMAC token (wajib diisi saat `NODE_ENV=production`)
+- `DEMO_USER`, `DEMO_PASS` / `DEMO_PASS_HASH` (`salt:hexScryptHash`) — kredensial akun demo
+- `CORS_ORIGINS` — daftar origin frontend yang diizinkan (dipisah koma)
+
 ```bash
 cd backend
 npm install
 npx prisma generate
 npx prisma migrate dev
 npm run start:dev # http://localhost:3000
+npm test          # Unit test backend (Vitest)
+npm run lint      # Type-aware lint (oxlint)
 ```
 
 ---
@@ -304,3 +331,31 @@ Rancangan tertulis lengkap tersedia di [docs/rancangan-ai-pekan-13.md](docs/ranc
 
 #### Uji UI API Key Dirusak Sementara (Pesan Error Jelas, Tidak Crash)
 ![UI API Key Rusak Pesan Error Jelas](docs/screenshots-pekan-13/04-ui-api-key-rusak-error.png)
+
+---
+
+## Pengembangan Lanjutan — Diary Kronologis, Integrasi TMDB, & Hardening
+
+Setelah pekan 13, CineList diperluas agar mendukung alur pencatatan film lengkap sekaligus penguatan keamanan, validasi, dan reliabilitas full-stack:
+
+### Fitur Utama Tambahan
+- **Katalog, Watchlist, & Top 4 Favorite Films**: pemisahan status `WATCHED` vs `WATCHLIST`, batas maksimal 4 film favorit di Dashboard, dan halaman filter/sort katalog (`/film`).
+- **Diary Kronologis Terpisah (`Film` 1→N `DiaryEntry`)**: setiap sesi menonton (termasuk *rewatch*) tersimpan sebagai entri diary sendiri dengan modal khusus (`DiaryEntryModal`) yang terpisah dari modal katalog (`DetailFilmModal`). Menghapus entri diary terakhir otomatis mengembalikan film ke status `WATCHLIST`.
+- **Integrasi Poster & Metadata TMDB (`IntegrationsModule` / `TmdbService`)**: pencarian poster HD dan verifikasi metadata resmi film melalui TMDB API di sisi backend.
+- **Kurator Film AI (`/rekomendasi`)**: rekomendasi personal berbasis selera koleksi + input tema bebas/abstrak via Groq (`openai/gpt-oss-120b`) dengan tombol **Tema lain** dan verifikasi TMDB; tetap mematuhi alur *Human-in-the-Loop*.
+
+### Ringkasan Endpoint Lengkap & Proteksi
+
+| Method | Endpoint | Proteksi | Keterangan |
+|---|---|---|---|
+| `POST` | `/auth/login` | Publik (Rate-limited 15/mnt) | Login dengan verifikasi `scrypt` (`timingSafeEqual`) menghasilkan Bearer token |
+| `GET` | `/film`, `/film/:id`, `/film/statistik` | Publik | Membaca katalog film, detail riwayat diary, dan statistik |
+| `POST` | `/film`, `/film/sync-poster` | `ApiAuthGuard` + DTO | Mencatat film baru / rewatch & sinkronisasi poster TMDB (batch) |
+| `PATCH` / `DELETE` | `/film/:id` | `ApiAuthGuard` + DTO | Mengubah metadata/status atau menghapus film |
+| `GET` | `/diary` | Publik | Daftar kronologis seluruh catatan tontonan |
+| `POST` / `PATCH` / `DELETE` | `/diary`, `/diary/:id` | `ApiAuthGuard` + DTO | Tambah, sunting, dan hapus entri tontonan |
+| `POST` | `/ai/ekstrak-film`, `/ai/rekomendasi` | `ApiAuthGuard` (Rate-limited 25/mnt) | Ekstraksi draf form & kurator rekomendasi berbasis Groq |
+
+### Penguatan Kualitas & Keamanan
+- **Backend**: hashing password `crypto.scryptSync` + `timingSafeEqual`, fail-fast `AUTH_SECRET` di mode produksi, middleware security headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`), CORS berbasis `CORS_ORIGINS`, rate limiter pada `/auth/login` dan `/ai/*`, DTO runtime validation di `/film` dan `/diary`, serta NestJS `Logger`.
+- **Frontend**: HTTP client terpusat (`src/services/httpClient.js`), `ErrorBoundary`, halaman fallback 404 (`NotFound`), `LoginModal` terpadu saat menerima `401`, initial loading state tanpa kilasan data fallback, serta atribut aksesibilitas ARIA (`role="dialog"`, `aria-modal`, `aria-labelledby`, pasangan `htmlFor`/`id`).

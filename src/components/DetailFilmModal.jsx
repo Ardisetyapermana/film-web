@@ -1,22 +1,11 @@
 /** @format */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { formatBintang, validasiFilm } from '../utils/filmUtils';
+import { GENRE_OPTIONS } from '../constants/genres';
 
 const inputCls =
   'w-full rounded-md border border-[#2a333d] bg-[#101418] px-3 py-2 text-sm text-[#f3f1ec] placeholder-[#68727f] focus:border-[#c8a26a] focus:outline-none';
-
-const GENRE_OPTIONS = [
-  'Action',
-  'Animation',
-  'Comedy',
-  'Drama',
-  'Horror',
-  'Romance',
-  'Sci-Fi',
-  'Thriller',
-  'Lainnya',
-];
 
 function formatTanggalSingkat(tgl) {
   if (!tgl) return '-';
@@ -38,6 +27,8 @@ export default function DetailFilmModal({
   onCreateDiaryEntry,
   onOpenDiaryEntry,
 }) {
+  const titleId = useId();
+  const uid = useId();
   const [mode, setMode] = useState('VIEW'); // 'VIEW' | 'LOG' | 'EDIT'
   const [saving, setSaving] = useState(false);
   const [confirmHapus, setConfirmHapus] = useState(false);
@@ -135,6 +126,8 @@ export default function DetailFilmModal({
     setSaving(true);
     try {
       await onUpdate(film.id, { favorit: !film.favorit });
+    } catch {
+      // Error & modal login 401 sudah ditangani di App.jsx
     } finally {
       setSaving(false);
     }
@@ -165,6 +158,8 @@ export default function DetailFilmModal({
         genre: editForm.genre.trim(),
       });
       setMode('VIEW');
+    } catch {
+      // Error & modal login 401 sudah ditangani di App.jsx
     } finally {
       setSaving(false);
     }
@@ -175,6 +170,8 @@ export default function DetailFilmModal({
     try {
       await onDelete(film.id);
       onClose();
+    } catch {
+      // Error & modal login 401 sudah ditangani di App.jsx
     } finally {
       setSaving(false);
     }
@@ -185,6 +182,9 @@ export default function DetailFilmModal({
       className='fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm'
       onClick={onClose}>
       <div
+        role='dialog'
+        aria-modal='true'
+        aria-labelledby={titleId}
         className='max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-[#2a333d] bg-[#161b20] p-6 text-[#e8e4dc] shadow-2xl'
         onClick={(e) => e.stopPropagation()}>
         {/* Header Film */}
@@ -216,7 +216,9 @@ export default function DetailFilmModal({
                   </span>
                 )}
               </div>
-              <h2 className='font-display mt-2.5 text-3xl font-medium tracking-tight text-[#f3f1ec]'>
+              <h2
+                id={titleId}
+                className='font-display mt-2.5 text-3xl font-medium tracking-tight text-[#f3f1ec]'>
                 {film.judul}{' '}
                 <span className='text-xl font-normal text-[#8b95a1]'>
                   ({film.tahun})
@@ -440,10 +442,13 @@ export default function DetailFilmModal({
 
             <div className='grid gap-3.5 sm:grid-cols-2'>
               <div>
-                <label className='mb-1 block text-xs text-[#9ca6b2]'>
+                <label
+                  htmlFor={`${uid}-log-tanggal`}
+                  className='mb-1 block text-xs text-[#9ca6b2]'>
                   Tanggal Tonton
                 </label>
                 <input
+                  id={`${uid}-log-tanggal`}
                   type='date'
                   className={inputCls}
                   value={logForm.tanggalTonton}
@@ -453,10 +458,13 @@ export default function DetailFilmModal({
                 />
               </div>
               <div>
-                <label className='mb-1 block text-xs text-[#9ca6b2]'>
+                <label
+                  htmlFor={`${uid}-log-rating`}
+                  className='mb-1 block text-xs text-[#9ca6b2]'>
                   Rating (0–10, opsional)
                 </label>
                 <input
+                  id={`${uid}-log-rating`}
                   type='number'
                   step='0.1'
                   min='0'
@@ -472,10 +480,13 @@ export default function DetailFilmModal({
             </div>
 
             <div>
-              <label className='mb-1 block text-xs text-[#9ca6b2]'>
+              <label
+                htmlFor={`${uid}-log-ulasan`}
+                className='mb-1 block text-xs text-[#9ca6b2]'>
                 Ulasan (opsional)
               </label>
               <textarea
+                id={`${uid}-log-ulasan`}
                 rows={3}
                 className={inputCls}
                 placeholder='Tulis kesanmu setelah menonton film ini...'
@@ -521,8 +532,13 @@ export default function DetailFilmModal({
             onSubmit={handleSimpanEditInfo}
             className='grid gap-3.5 sm:grid-cols-2'>
             <div>
-              <label className='mb-1 block text-xs text-[#9ca6b2]'>Judul</label>
+              <label
+                htmlFor={`${uid}-edit-judul`}
+                className='mb-1 block text-xs text-[#9ca6b2]'>
+                Judul
+              </label>
               <input
+                id={`${uid}-edit-judul`}
                 className={inputCls}
                 value={editForm.judul}
                 onChange={(e) =>
@@ -534,10 +550,13 @@ export default function DetailFilmModal({
               )}
             </div>
             <div>
-              <label className='mb-1 block text-xs text-[#9ca6b2]'>
+              <label
+                htmlFor={`${uid}-edit-sutradara`}
+                className='mb-1 block text-xs text-[#9ca6b2]'>
                 Sutradara
               </label>
               <input
+                id={`${uid}-edit-sutradara`}
                 className={inputCls}
                 value={editForm.sutradara}
                 onChange={(e) =>
@@ -551,8 +570,13 @@ export default function DetailFilmModal({
               )}
             </div>
             <div>
-              <label className='mb-1 block text-xs text-[#9ca6b2]'>Tahun</label>
+              <label
+                htmlFor={`${uid}-edit-tahun`}
+                className='mb-1 block text-xs text-[#9ca6b2]'>
+                Tahun
+              </label>
               <input
+                id={`${uid}-edit-tahun`}
                 type='number'
                 className={inputCls}
                 value={editForm.tahun}
@@ -565,8 +589,13 @@ export default function DetailFilmModal({
               )}
             </div>
             <div>
-              <label className='mb-1 block text-xs text-[#9ca6b2]'>Genre</label>
+              <label
+                htmlFor={`${uid}-edit-genre`}
+                className='mb-1 block text-xs text-[#9ca6b2]'>
+                Genre
+              </label>
               <select
+                id={`${uid}-edit-genre`}
                 className={inputCls}
                 value={editForm.genre}
                 onChange={(e) =>

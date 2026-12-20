@@ -9,7 +9,12 @@ const menu = [
   { to: '/diary', label: 'Diary' },
 ];
 
-export default function Navbar({ dbTerhubung }) {
+export default function Navbar({
+  dbTerhubung,
+  isAuthenticated = false,
+  onOpenLogin,
+  onLogout,
+}) {
   const [buka, setBuka] = useState(false);
 
   const kelas = ({ isActive }) =>
@@ -46,19 +51,44 @@ export default function Navbar({ dbTerhubung }) {
           type='button'
           className='rounded border border-[#2a323c] px-2.5 py-1 text-xs font-medium text-[#e8e4dc] hover:border-[#c8a26a] md:hidden'
           onClick={() => setBuka(!buka)}
+          aria-expanded={buka}
           aria-label='Toggle menu'>
           {buka ? 'Tutup' : 'Menu'}
         </button>
 
-        <ul className='hidden items-center gap-3 md:flex'>
-          {menu.map((m) => (
-            <li key={m.to}>
-              <NavLink to={m.to} end={m.to === '/'} className={kelas}>
-                {m.label}
-              </NavLink>
-            </li>
-          ))}
-        </ul>
+        <div className='hidden items-center gap-4 md:flex'>
+          <ul className='flex items-center gap-3'>
+            {menu.map((m) => (
+              <li key={m.to}>
+                <NavLink to={m.to} end={m.to === '/'} className={kelas}>
+                  {m.label}
+                </NavLink>
+              </li>
+            ))}
+          </ul>
+
+          <span className='h-4 w-px bg-[#222932]' aria-hidden='true' />
+
+          {isAuthenticated ? (
+            <button
+              type='button'
+              onClick={onLogout}
+              className='inline-flex items-center gap-1.5 rounded-md border border-[#2a333d] bg-[#161b20] px-2.5 py-1 text-xs font-medium text-[#9ca6b2] transition hover:border-[#c8a26a] hover:text-[#f3f1ec]'>
+              <span
+                className='h-1.5 w-1.5 rounded-full bg-[#6ec295]'
+                aria-hidden='true'
+              />
+              Keluar
+            </button>
+          ) : (
+            <button
+              type='button'
+              onClick={onOpenLogin}
+              className='rounded-md border border-[#2a333d] bg-[#161b20] px-2.5 py-1 text-xs font-medium text-[#c5ccd4] transition hover:border-[#c8a26a] hover:text-[#f3f1ec]'>
+              Masuk
+            </button>
+          )}
+        </div>
       </div>
 
       {buka && (
@@ -82,6 +112,34 @@ export default function Navbar({ dbTerhubung }) {
               </li>
             ))}
           </ul>
+
+          <div className='mt-3 border-t border-[#222932] pt-3'>
+            {isAuthenticated ? (
+              <button
+                type='button'
+                onClick={() => {
+                  setBuka(false);
+                  onLogout?.();
+                }}
+                className='flex w-full items-center justify-center gap-2 rounded-md border border-[#2a333d] bg-[#161b20] px-3 py-2 text-xs font-medium text-[#c5ccd4] hover:border-[#c8a26a] hover:text-white'>
+                <span
+                  className='h-1.5 w-1.5 rounded-full bg-[#6ec295]'
+                  aria-hidden='true'
+                />
+                Keluar Sesi
+              </button>
+            ) : (
+              <button
+                type='button'
+                onClick={() => {
+                  setBuka(false);
+                  onOpenLogin?.();
+                }}
+                className='w-full rounded-md border border-[#2a333d] bg-[#161b20] px-3 py-2 text-xs font-medium text-[#e8e4dc] hover:border-[#c8a26a] hover:text-white'>
+                Masuk
+              </button>
+            )}
+          </div>
         </div>
       )}
     </nav>

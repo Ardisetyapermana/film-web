@@ -1,6 +1,6 @@
 /** @format */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { formatBintang } from '../utils/filmUtils';
 
 const inputCls =
@@ -32,6 +32,8 @@ export default function DiaryEntryModal({
   onDeleteEntry,
   onOpenFilmDetail,
 }) {
+  const titleId = useId();
+  const uid = useId();
   const film = entry.film;
   const [editMode, setEditMode] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -96,6 +98,8 @@ export default function DiaryEntryModal({
     try {
       await onDeleteEntry(entry.id);
       onClose();
+    } catch {
+      // Error & modal login 401 sudah ditangani di App.jsx
     } finally {
       setSaving(false);
     }
@@ -106,6 +110,9 @@ export default function DiaryEntryModal({
       className='fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm'
       onClick={onClose}>
       <div
+        role='dialog'
+        aria-modal='true'
+        aria-labelledby={titleId}
         className='max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-xl border border-[#2a333d] bg-[#161b20] p-6 text-[#e8e4dc] shadow-2xl'
         onClick={(e) => e.stopPropagation()}>
         {/* Header khusus Entri Diary */}
@@ -129,7 +136,9 @@ export default function DiaryEntryModal({
                   </span>
                 )}
               </div>
-              <h2 className='font-display mt-1 text-2xl font-medium tracking-tight text-[#f3f1ec]'>
+              <h2
+                id={titleId}
+                className='font-display mt-1 text-2xl font-medium tracking-tight text-[#f3f1ec]'>
                 {film?.judul || 'Film'}{' '}
                 {film?.tahun && (
                   <span className='text-base font-normal text-[#8b95a1]'>
@@ -151,6 +160,7 @@ export default function DiaryEntryModal({
           <button
             type='button'
             onClick={onClose}
+            aria-label='Tutup catatan diary'
             className='rounded-md border border-[#2a333d] px-2.5 py-1 text-xs font-medium text-[#9ca6b2] hover:border-[#c8a26a] hover:text-white'>
             Tutup
           </button>
@@ -238,10 +248,13 @@ export default function DiaryEntryModal({
             )}
             <div className='grid gap-3.5 sm:grid-cols-2'>
               <div>
-                <label className='mb-1 block text-xs text-[#9ca6b2]'>
+                <label
+                  htmlFor={`${uid}-tanggal`}
+                  className='mb-1 block text-xs text-[#9ca6b2]'>
                   Tanggal Tonton
                 </label>
                 <input
+                  id={`${uid}-tanggal`}
                   type='date'
                   className={inputCls}
                   value={tanggalTonton}
@@ -249,10 +262,13 @@ export default function DiaryEntryModal({
                 />
               </div>
               <div>
-                <label className='mb-1 block text-xs text-[#9ca6b2]'>
+                <label
+                  htmlFor={`${uid}-rating`}
+                  className='mb-1 block text-xs text-[#9ca6b2]'>
                   Rating (0–10)
                 </label>
                 <input
+                  id={`${uid}-rating`}
                   type='number'
                   step='0.1'
                   min='0'
@@ -265,10 +281,13 @@ export default function DiaryEntryModal({
             </div>
 
             <div>
-              <label className='mb-1 block text-xs text-[#9ca6b2]'>
+              <label
+                htmlFor={`${uid}-ulasan`}
+                className='mb-1 block text-xs text-[#9ca6b2]'>
                 Ulasan Tontonan Ini
               </label>
               <textarea
+                id={`${uid}-ulasan`}
                 rows={4}
                 className={inputCls}
                 value={ulasan}

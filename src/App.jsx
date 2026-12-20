@@ -5,8 +5,12 @@ import { Routes, Route } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import DetailFilmModal from './components/DetailFilmModal';
 import DiaryEntryModal from './components/DiaryEntryModal';
+import ErrorBoundary from './components/ErrorBoundary';
+import LoginModal from './components/LoginModal';
 import Dashboard from './pages/Dashboard';
+import NotFound from './pages/NotFound';
 import { FILM_AWAL } from './data/filmAwal';
+import { ApiError, AUTH_STORAGE_KEY } from './services/httpClient';
 import {
   createFilmApi,
   deleteFilmApi,
@@ -24,8 +28,6 @@ const DaftarFilm = lazy(() => import('./pages/DaftarFilm'));
 const Diary = lazy(() => import('./pages/Diary'));
 const RekomendasiAi = lazy(() => import('./pages/RekomendasiAi'));
 const TambahFilm = lazy(() => import('./pages/TambahFilm'));
-
-const AUTH_STORAGE_KEY = 'cinelist_auth_token';
 
 function buildFallbackDiary(films) {
   return films
@@ -52,8 +54,9 @@ const INITIAL_DIARY = buildFallbackDiary(FILM_AWAL);
 const INITIAL_FILMS = attachFallbackEntries(FILM_AWAL, INITIAL_DIARY);
 
 export default function App() {
-  const [daftarFilm, setDaftarFilm] = useState(INITIAL_FILMS);
-  const [diaryEntries, setDiaryEntries] = useState(INITIAL_DIARY);
+  const [daftarFilm, setDaftarFilm] = useState([]);
+  const [diaryEntries, setDiaryEntries] = useState([]);
+  const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [dbTerhubung, setDbTerhubung] = useState(false);
   const [authToken, setAuthTokenState] = useState(() => {
     try {
@@ -62,6 +65,7 @@ export default function App() {
       return '';
     }
   });
+  const [loginModal, setLoginModal] = useState({ open: false, pesan: '' });
   const [selectedFilmId, setSelectedFilmId] = useState(null);
   const [selectedDiaryId, setSelectedDiaryId] = useState(null);
   const [toast, setToast] = useState(null);
@@ -89,6 +93,32 @@ export default function App() {
     }
   }, []);
 
+  const handleOpenLogin = useCallback((pesan = '') => {
+    setLoginModal({ open: true, pesan });
+  }, []);
+
+  const handleLogout = useCallback(() => {
+    setAuthToken('');
+    showToast('Sesi keluar.');
+  }, [setAuthToken, showToast]);
+
+  const handleMutationError = useCallback(
+    (err, fallbackMsg) => {
+      if (err instanceof ApiError && err.status === 401) {
+        setAuthToken('');
+        setLoginModal({
+          open: true,
+          pesan:
+            'Sesi belum aktif atau kedaluwarsa. Silakan login untuk menyimpan perubahan.',
+        });
+        showToast('Silakan login terlebih dahulu.', 'error');
+        return;
+      }
+      showToast(err?.message || fallbackMsg, 'error');
+    },
+    [setAuthToken, showToast],
+  );
+
   const refreshAllFromApi = useCallback(async () => {
     const [films, entries] = await Promise.all([
       fetchSemuaFilm(),
@@ -109,7 +139,13 @@ export default function App() {
         setDbTerhubung(true);
       })
       .catch(() => {
-        if (aktif) setDbTerhubung(false);
+        if (!aktif) return;
+        setDaftarFilm(INITIAL_FILMS);
+        setDiaryEntries(INITIAL_DIARY);
+        setDbTerhubung(false);
+      })
+      .finally(() => {
+        if (aktif) setIsInitialLoading(false);
       });
     return () => {
       aktif = false;
@@ -164,7 +200,7 @@ export default function App() {
           );
           return tersimpan;
         } catch (err) {
-          showToast(err?.message || 'Gagal menyimpan film ke server.', 'error');
+          handleMutationError(err, 'Gagal menyimpan film ke server.');
           throw err;
         }
       }
@@ -188,7 +224,7 @@ export default function App() {
       showToast(`"${lokalFilm.judul}" disimpan.`);
       return lokalFilm;
     },
-    [dbTerhubung, refreshAllFromApi, showToast],
+    [dbTerhubung, handleMutationError, refreshAllFromApi, showToast],
   );
 
   const updateFilm = useCallback(
@@ -200,7 +236,7 @@ export default function App() {
           showToast(`Perubahan pada "${terupdate.judul}" disimpan.`);
           return terupdate;
         } catch (err) {
-          showToast(err?.message || 'Gagal memperbarui film.', 'error');
+          handleMutationError(err, 'Gagal memperbarui film.');
           throw err;
         }
       }
@@ -211,7 +247,7 @@ export default function App() {
       showToast('Perubahan disimpan.');
       return null;
     },
-    [dbTerhubung, refreshAllFromApi, showToast],
+    [dbTerhubung, handleMutationError, refreshAllFromApi, showToast],
   );
 
   const hapusFilm = useCallback(
@@ -222,7 +258,7 @@ export default function App() {
           await deleteFilmApi(id);
           await refreshAllFromApi();
         } catch (err) {
-          showToast(err?.message || 'Gagal menghapus film.', 'error');
+          handleMutationError(err, 'Gagal menghapus film.');
           throw err;
         }
       } else {
@@ -233,20 +269,25 @@ export default function App() {
         target ? `"${target.judul}" dihapus dari arsip.` : 'Film dihapus.',
       );
     },
-    [daftarFilm, dbTerhubung, refreshAllFromApi, showToast],
+    [daftarFilm, dbTerhubung, handleMutationError, refreshAllFromApi, showToast],
   );
 
   const tambahDiaryEntry = useCallback(
     async (payload) => {
       if (dbTerhubung) {
-        const created = await createDiaryApi(payload);
-        await refreshAllFromApi();
-        showToast(
-          created?.film?.judul
-            ? `Tontonan "${created.film.judul}" dicatat di Diary.`
-            : 'Catatan tontonan ditambahkan ke Diary.',
-        );
-        return created;
+        try {
+          const created = await createDiaryApi(payload);
+          await refreshAllFromApi();
+          showToast(
+            created?.film?.judul
+              ? `Tontonan "${created.film.judul}" dicatat di Diary.`
+              : 'Catatan tontonan ditambahkan ke Diary.',
+          );
+          return created;
+        } catch (err) {
+          handleMutationError(err, 'Gagal mencatat tontonan ke Diary.');
+          throw err;
+        }
       }
 
       const film = daftarFilm.find((f) => f.id === payload.filmId);
@@ -277,16 +318,21 @@ export default function App() {
       showToast('Tontonan dicatat ke Diary.');
       return entriLokal;
     },
-    [daftarFilm, dbTerhubung, refreshAllFromApi, showToast],
+    [daftarFilm, dbTerhubung, handleMutationError, refreshAllFromApi, showToast],
   );
 
   const updateDiaryEntry = useCallback(
     async (entryId, payload) => {
       if (dbTerhubung) {
-        const updated = await updateDiaryApi(entryId, payload);
-        await refreshAllFromApi();
-        showToast('Catatan diary diperbarui.');
-        return updated;
+        try {
+          const updated = await updateDiaryApi(entryId, payload);
+          await refreshAllFromApi();
+          showToast('Catatan diary diperbarui.');
+          return updated;
+        } catch (err) {
+          handleMutationError(err, 'Gagal memperbarui catatan diary.');
+          throw err;
+        }
       }
 
       setDiaryEntries((prev) =>
@@ -295,7 +341,7 @@ export default function App() {
       showToast('Catatan diary diperbarui.');
       return null;
     },
-    [dbTerhubung, refreshAllFromApi, showToast],
+    [dbTerhubung, handleMutationError, refreshAllFromApi, showToast],
   );
 
   const hapusDiaryEntry = useCallback(
@@ -312,7 +358,7 @@ export default function App() {
           await deleteDiaryApi(entryId);
           await refreshAllFromApi();
         } catch (err) {
-          showToast(err?.message || 'Gagal menghapus entri diary.', 'error');
+          handleMutationError(err, 'Gagal menghapus entri diary.');
           throw err;
         }
       } else {
@@ -341,72 +387,103 @@ export default function App() {
           : 'Entri diary dihapus (film tetap ada di katalog).',
       );
     },
-    [dbTerhubung, diaryEntries, refreshAllFromApi, showToast],
+    [
+      dbTerhubung,
+      diaryEntries,
+      handleMutationError,
+      refreshAllFromApi,
+      showToast,
+    ],
   );
 
   return (
     <div className='min-h-screen bg-[#0f1215] text-[#e8e4dc]'>
-      <Navbar dbTerhubung={dbTerhubung} />
+      <Navbar
+        dbTerhubung={dbTerhubung}
+        isAuthenticated={Boolean(authToken)}
+        onOpenLogin={() => handleOpenLogin()}
+        onLogout={handleLogout}
+      />
       <main className='mx-auto max-w-6xl px-4 py-8'>
-        <Suspense
-          fallback={
-            <p className='p-6 text-center text-sm text-[#8b95a1]'>
-              Memuat halaman...
-            </p>
-          }>
-          <Routes>
-            <Route
-              path='/'
-              element={
-                <Dashboard
-                  daftarFilm={daftarFilm}
-                  onSelectFilm={handleSelectFilm}
+        <ErrorBoundary>
+          {isInitialLoading ? (
+            <div className='space-y-6 py-8' role='status' aria-live='polite'>
+              <div className='h-8 w-52 animate-pulse rounded bg-[#1a2027]' />
+              <div className='grid grid-cols-2 gap-4 sm:grid-cols-4'>
+                {[0, 1, 2, 3].map((idx) => (
+                  <div
+                    key={idx}
+                    className='aspect-[2/3] animate-pulse rounded-lg border border-[#222932] bg-[#151a1f]'
+                  />
+                ))}
+              </div>
+              <p className='text-center text-xs text-[#7e8894]'>
+                Memuat arsip CineList...
+              </p>
+            </div>
+          ) : (
+            <Suspense
+              fallback={
+                <p className='p-6 text-center text-sm text-[#8b95a1]'>
+                  Memuat halaman...
+                </p>
+              }>
+              <Routes>
+                <Route
+                  path='/'
+                  element={
+                    <Dashboard
+                      daftarFilm={daftarFilm}
+                      onSelectFilm={handleSelectFilm}
+                    />
+                  }
                 />
-              }
-            />
-            <Route
-              path='/film'
-              element={
-                <DaftarFilm
-                  daftarFilm={daftarFilm}
-                  onSelectFilm={handleSelectFilm}
+                <Route
+                  path='/film'
+                  element={
+                    <DaftarFilm
+                      daftarFilm={daftarFilm}
+                      onSelectFilm={handleSelectFilm}
+                    />
+                  }
                 />
-              }
-            />
-            <Route
-              path='/diary'
-              element={
-                <Diary
-                  diaryEntries={diaryEntries}
-                  onSelectDiaryEntry={handleSelectDiaryEntry}
+                <Route
+                  path='/diary'
+                  element={
+                    <Diary
+                      diaryEntries={diaryEntries}
+                      onSelectDiaryEntry={handleSelectDiaryEntry}
+                    />
+                  }
                 />
-              }
-            />
-            <Route
-              path='/rekomendasi'
-              element={
-                <RekomendasiAi
-                  authToken={authToken}
-                  onSetAuthToken={setAuthToken}
-                  onTambahWatchlist={tambahFilm}
-                  daftarFilm={daftarFilm}
+                <Route
+                  path='/rekomendasi'
+                  element={
+                    <RekomendasiAi
+                      authToken={authToken}
+                      onSetAuthToken={setAuthToken}
+                      onTambahWatchlist={tambahFilm}
+                      daftarFilm={daftarFilm}
+                    />
+                  }
                 />
-              }
-            />
-            <Route
-              path='/tambah'
-              element={
-                <TambahFilm
-                  onTambah={tambahFilm}
-                  authToken={authToken}
-                  onSetAuthToken={setAuthToken}
-                  jumlahFavorit={jumlahFavorit}
-                  daftarFilm={daftarFilm}
+                <Route
+                  path='/tambah'
+                  element={
+                    <TambahFilm
+                      onTambah={tambahFilm}
+                      authToken={authToken}
+                      onSetAuthToken={setAuthToken}
+                      jumlahFavorit={jumlahFavorit}
+                      daftarFilm={daftarFilm}
+                    />
+                  }
                 />
-              }
-            />
-          </Routes>
-        </Suspense>
+                <Route path='*' element={<NotFound />} />
+              </Routes>
+            </Suspense>
+          )}
+        </ErrorBoundary>
       </main>
 
       {selectedFilm && (
@@ -431,9 +508,21 @@ export default function App() {
         />
       )}
 
+      {loginModal.open && (
+        <LoginModal
+          pesan={loginModal.pesan}
+          onSuccess={(token) => {
+            setAuthToken(token);
+            showToast('Login berhasil. Sesi aktif.');
+          }}
+          onClose={() => setLoginModal({ open: false, pesan: '' })}
+        />
+      )}
+
       {toast && (
         <div
           role='status'
+          aria-live='polite'
           className={`fixed bottom-5 right-5 z-50 rounded-md border px-4 py-2.5 text-xs font-medium shadow-xl ${
             toast.type === 'error'
               ? 'border-[#542a2a] bg-[#241414] text-[#f0a8a8]'

@@ -8,8 +8,10 @@ import {
   Patch,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
-import { FilmService, type FilmData } from './film.service.js';
+import { ApiAuthGuard } from '../auth/api-auth.guard.js';
+import { FilmService } from './film.service.js';
 
 @Controller('film')
 export class FilmController {
@@ -26,6 +28,7 @@ export class FilmController {
   }
 
   @Post('sync-poster')
+  @UseGuards(ApiAuthGuard)
   syncPosters() {
     return this.filmService.syncPostersFromTmdb();
   }
@@ -36,16 +39,19 @@ export class FilmController {
   }
 
   @Post()
-  create(@Body() body: FilmData) {
+  @UseGuards(ApiAuthGuard)
+  create(@Body() body: unknown) {
     return this.filmService.create(body);
   }
 
   @Patch(':id')
-  update(@Param('id', ParseIntPipe) id: number, @Body() body: Partial<FilmData>) {
+  @UseGuards(ApiAuthGuard)
+  update(@Param('id', ParseIntPipe) id: number, @Body() body: unknown) {
     return this.filmService.update(id, body);
   }
 
   @Delete(':id')
+  @UseGuards(ApiAuthGuard)
   remove(@Param('id', ParseIntPipe) id: number) {
     return this.filmService.remove(id);
   }

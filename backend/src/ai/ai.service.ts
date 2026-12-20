@@ -3,9 +3,11 @@ import {
   HttpException,
   HttpStatus,
   Injectable,
+  Logger,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { TmdbService } from '../integrations/tmdb.service.js';
 import {
   normalizeFilmOutput,
   normalizeRekomendasiOutput,
@@ -13,7 +15,6 @@ import {
   type NormalizeResult,
   VALID_GENRES,
 } from './ai-normalizer.js';
-import { fetchTmdbMovieDetails, fetchTmdbPoster } from './tmdb.helper.js';
 
 interface GroqChatCompletionResponse {
   choices?: Array<{
@@ -89,10 +90,14 @@ Balas HANYA dengan satu objek JSON valid berformat:
 
 @Injectable()
 export class AiService {
+  private readonly logger = new Logger(AiService.name);
   private readonly groqEndpoint =
     'https://api.groq.com/openai/v1/chat/completions';
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly tmdb: TmdbService,
+  ) {}
 
   private async sendGroqRequest(
     apiKey: string,
@@ -166,6 +171,9 @@ export class AiService {
     // saat response_format ketat aktif; otomatis ulangi sekali tanpa response_format
     // lalu ekstrak JSON secara aman melalui fungsi normalisasi kita.
     if (response.status === 400) {
+      this.logger.warn(
+        `Groq HTTP 400 pada mode JSON ketat (model=${model}); mencoba ulang tanpa response_format.`,
+      );
       response = await this.sendGroqRequest(
         apiKey,
         model,
@@ -177,6 +185,7 @@ export class AiService {
     }
 
     if (!response.ok) {
+      this.logger.error(`Groq API gagal dengan status HTTP ${response.status}.`);
       if (response.status === 401 || response.status === 403) {
         throw new BadGatewayException(
           'Autentikasi ke provider AI gagal: API key tidak valid atau ditolak oleh Groq.',
@@ -223,7 +232,7 @@ export class AiService {
     const normalized = normalizeFilmOutput(rawContent);
 
     if (normalized.draf.judul) {
-      const poster = await fetchTmdbPoster(
+      const poster = await this.tmdb.fetchPoster(
         normalized.draf.judul,
         normalized.draf.tahun,
       );
@@ -304,7 +313,7 @@ export class AiService {
     const enriched = await Promise.all(
       filtered.map(async (item) => {
         const lookupTitle = item.judulAsli || item.judul;
-        const tmdb = await fetchTmdbMovieDetails(lookupTitle, item.tahun);
+        const tmdb = await this.tmdb.fetchMovieDetails(lookupTitle, item.tahun);
         if (!tmdb) return item;
         return {
           ...item,

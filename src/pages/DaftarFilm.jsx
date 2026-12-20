@@ -144,6 +144,7 @@ export default function DaftarFilm({ daftarFilm, onSelectFilm }) {
             type='text'
             value={kataKunci}
             onChange={handleUbahCari}
+            aria-label='Cari judul atau sutradara'
             placeholder='Cari judul atau sutradara...'
             className='rounded-md border border-[#2a333d] bg-[#151a1f] px-3 py-2 text-sm text-[#f3f1ec] placeholder-[#68727f] focus:border-[#c8a26a] focus:outline-none sm:col-span-6'
           />
@@ -230,8 +231,15 @@ export default function DaftarFilm({ daftarFilm, onSelectFilm }) {
                   {dataHalaman.map((f, i) => (
                     <tr
                       key={f.id}
+                      tabIndex={0}
                       onClick={() => onSelectFilm?.(f)}
-                      className='cursor-pointer border-t border-[#1e242c] transition hover:bg-[#1c222a]'>
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          onSelectFilm?.(f);
+                        }
+                      }}
+                      className='cursor-pointer border-t border-[#1e242c] transition hover:bg-[#1c222a] focus:bg-[#1c222a] focus:outline-none'>
                       <td className='p-3 text-[#7e8894]'>
                         {(halamanAktif - 1) * ITEM_PER_HALAMAN + i + 1}
                       </td>

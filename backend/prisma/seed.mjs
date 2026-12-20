@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { PrismaClient } from '@prisma/client';
 
 const envPath = resolve(process.cwd(), '.env');
-if (existsSync(envPath)) {
+if (existsSync(envPath) && typeof process.loadEnvFile === 'function') {
   process.loadEnvFile(envPath);
 }
 

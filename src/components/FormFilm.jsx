@@ -1,23 +1,14 @@
 /** @format */
 
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { validasiFilm } from '../utils/filmUtils';
-import { ekstrakFilmDenganAi, loginAkun } from '../services/aiApi';
+import { ekstrakFilmDenganAi } from '../services/aiApi';
+import { ApiError } from '../services/httpClient';
+import { GENRE_OPTIONS } from '../constants/genres';
+import AiAuthBar from './AiAuthBar';
 
 const inputClass =
   'w-full rounded-md border border-[#2a333d] bg-[#101418] px-3 py-2 text-sm text-[#f3f1ec] placeholder-[#68727f] focus:border-[#c8a26a] focus:outline-none';
-
-const GENRE_OPTIONS = [
-  'Action',
-  'Animation',
-  'Comedy',
-  'Drama',
-  'Horror',
-  'Romance',
-  'Sci-Fi',
-  'Thriller',
-  'Lainnya',
-];
 
 export default function FormFilm({
   onTambah,
@@ -26,6 +17,7 @@ export default function FormFilm({
   jumlahFavorit = 0,
   daftarFilm = [],
 }) {
+  const fid = useId();
   const [judul, setJudul] = useState('');
   const [sutradara, setSutradara] = useState('');
   const [tahun, setTahun] = useState('');
@@ -46,11 +38,6 @@ export default function FormFilm({
   const activeToken = authToken !== undefined ? authToken : localToken;
   const setActiveToken = onSetAuthToken || setLocalToken;
 
-  const [username, setUsername] = useState('admin');
-  const [password, setPassword] = useState('cinelist123');
-  const [authLoading, setAuthLoading] = useState(false);
-  const [authError, setAuthError] = useState('');
-
   // State fitur AI (Human-in-the-Loop)
   const [teksAi, setTeksAi] = useState('');
   const [aiLoading, setAiLoading] = useState(false);
@@ -68,20 +55,6 @@ export default function FormFilm({
             Number(f.tahun) === Number(tahun),
         )
       : null;
-
-  const handleLogin = async (e) => {
-    e.preventDefault();
-    setAuthError('');
-    setAuthLoading(true);
-    try {
-      const res = await loginAkun(username, password);
-      setActiveToken(res.accessToken);
-    } catch (err) {
-      setAuthError(err.message);
-    } finally {
-      setAuthLoading(false);
-    }
-  };
 
   const handleEkstrakAi = async () => {
     setAiError('');
@@ -114,6 +87,9 @@ export default function FormFilm({
         peringatan,
       });
     } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        setActiveToken('');
+      }
       setAiError(err.message);
     } finally {
       setAiLoading(false);
@@ -159,6 +135,8 @@ export default function FormFilm({
       setFavorit(false);
       setRewatch(false);
       setAiInfo(null);
+    } catch {
+      // Notifikasi error & modal login 401 sudah ditangani di App.jsx
     } finally {
       setSubmitting(false);
     }
@@ -203,43 +181,11 @@ export default function FormFilm({
           )}
         </div>
 
-        {!activeToken && (
-          <form
-            onSubmit={handleLogin}
-            className='mb-4 flex flex-wrap items-end gap-2.5 rounded-md border border-[#222932] bg-[#101418] p-3.5'>
-            <div className='min-w-[140px] flex-1'>
-              <label className='mb-1 block text-xs text-[#8b95a1]'>
-                Username
-              </label>
-              <input
-                type='text'
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                className={inputClass}
-              />
-            </div>
-            <div className='min-w-[140px] flex-1'>
-              <label className='mb-1 block text-xs text-[#8b95a1]'>
-                Password
-              </label>
-              <input
-                type='password'
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className={inputClass}
-              />
-            </div>
-            <button
-              type='submit'
-              disabled={authLoading}
-              className='rounded-md bg-[#ede8dc] px-4 py-2 text-xs font-semibold text-[#111519] transition hover:bg-white disabled:opacity-50'>
-              {authLoading ? 'Masuk...' : 'Login untuk Fitur AI'}
-            </button>
-            {authError && (
-              <p className='w-full text-xs text-[#e08b8b]'>{authError}</p>
-            )}
-          </form>
-        )}
+        <AiAuthBar
+          token={activeToken}
+          onSetToken={setActiveToken}
+          buttonLabel='Login untuk Fitur AI'
+        />
 
         <label
           htmlFor='deskripsi-ai'
@@ -337,10 +283,13 @@ export default function FormFilm({
         </div>
 
         <div>
-          <label className='mb-1 block text-xs text-[#9ca6b2]'>
+          <label
+            htmlFor={`${fid}-judul`}
+            className='mb-1 block text-xs text-[#9ca6b2]'>
             Judul Film
           </label>
           <input
+            id={`${fid}-judul`}
             className={inputClass}
             value={judul}
             onChange={(e) => setJudul(e.target.value)}
@@ -352,8 +301,13 @@ export default function FormFilm({
         </div>
 
         <div>
-          <label className='mb-1 block text-xs text-[#9ca6b2]'>Sutradara</label>
+          <label
+            htmlFor={`${fid}-sutradara`}
+            className='mb-1 block text-xs text-[#9ca6b2]'>
+            Sutradara
+          </label>
           <input
+            id={`${fid}-sutradara`}
             className={inputClass}
             value={sutradara}
             onChange={(e) => setSutradara(e.target.value)}
@@ -365,10 +319,13 @@ export default function FormFilm({
         </div>
 
         <div>
-          <label className='mb-1 block text-xs text-[#9ca6b2]'>
+          <label
+            htmlFor={`${fid}-tahun`}
+            className='mb-1 block text-xs text-[#9ca6b2]'>
             Tahun Rilis
           </label>
           <input
+            id={`${fid}-tahun`}
             className={inputClass}
             type='number'
             value={tahun}
@@ -381,8 +338,13 @@ export default function FormFilm({
         </div>
 
         <div>
-          <label className='mb-1 block text-xs text-[#9ca6b2]'>Genre</label>
+          <label
+            htmlFor={`${fid}-genre`}
+            className='mb-1 block text-xs text-[#9ca6b2]'>
+            Genre
+          </label>
           <select
+            id={`${fid}-genre`}
             className={inputClass}
             value={genre}
             onChange={(e) => setGenre(e.target.value)}>
@@ -398,10 +360,13 @@ export default function FormFilm({
         </div>
 
         <div>
-          <label className='mb-1 block text-xs text-[#9ca6b2]'>
+          <label
+            htmlFor={`${fid}-rating`}
+            className='mb-1 block text-xs text-[#9ca6b2]'>
             Rating (0–10)
           </label>
           <input
+            id={`${fid}-rating`}
             className={`${inputClass} disabled:opacity-40`}
             type='number'
             step='0.1'
@@ -418,10 +383,13 @@ export default function FormFilm({
         </div>
 
         <div>
-          <label className='mb-1 block text-xs text-[#9ca6b2]'>
+          <label
+            htmlFor={`${fid}-tanggal`}
+            className='mb-1 block text-xs text-[#9ca6b2]'>
             Tanggal Tonton
           </label>
           <input
+            id={`${fid}-tanggal`}
             className={`${inputClass} disabled:opacity-40`}
             type='date'
             disabled={isWatchlist}
@@ -431,10 +399,13 @@ export default function FormFilm({
         </div>
 
         <div className='md:col-span-2'>
-          <label className='mb-1 block text-xs text-[#9ca6b2]'>
+          <label
+            htmlFor={`${fid}-ulasan`}
+            className='mb-1 block text-xs text-[#9ca6b2]'>
             Ulasan Singkat (opsional)
           </label>
           <textarea
+            id={`${fid}-ulasan`}
             rows={3}
             className={inputClass}
             value={ulasan}

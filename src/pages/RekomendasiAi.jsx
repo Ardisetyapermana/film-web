@@ -1,8 +1,10 @@
 /** @format */
 
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { loginAkun, rekomendasiFilmDenganAi } from '../services/aiApi';
+import AiAuthBar from '../components/AiAuthBar';
+import { rekomendasiFilmDenganAi } from '../services/aiApi';
+import { ApiError } from '../services/httpClient';
 
 const inputCls =
   'w-full rounded-md border border-[#2a333d] bg-[#101418] px-3 py-2 text-sm text-[#f3f1ec] placeholder-[#68727f] focus:border-[#c8a26a] focus:outline-none';
@@ -46,11 +48,7 @@ export default function RekomendasiAi({
   onTambahWatchlist,
   daftarFilm,
 }) {
-  const [username, setUsername] = useState('admin');
-  const [password, setPassword] = useState('cinelist123');
-  const [authLoading, setAuthLoading] = useState(false);
-  const [authError, setAuthError] = useState('');
-
+  const preferensiId = useId();
   const [preferensi, setPreferensi] = useState('');
   const [contohTema, setContohTema] = useState(() =>
     BANK_CONTOH_TEMA.slice(0, 4),
@@ -64,20 +62,6 @@ export default function RekomendasiAi({
     daftarFilm.map((f) => f.judul.trim().toLowerCase()),
   );
 
-  const handleLogin = async (e) => {
-    e.preventDefault();
-    setAuthError('');
-    setAuthLoading(true);
-    try {
-      const res = await loginAkun(username, password);
-      onSetAuthToken(res.accessToken);
-    } catch (err) {
-      setAuthError(err.message);
-    } finally {
-      setAuthLoading(false);
-    }
-  };
-
   const handleMintaRekomendasi = async (e) => {
     e.preventDefault();
     setError('');
@@ -87,6 +71,9 @@ export default function RekomendasiAi({
       const res = await rekomendasiFilmDenganAi(preferensi, authToken);
       setHasil(res);
     } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        onSetAuthToken('');
+      }
       setError(err.message);
     } finally {
       setLoading(false);
@@ -138,9 +125,11 @@ export default function RekomendasiAi({
       {/* Panel Auth + Preferensi */}
       <section className='rounded-lg border border-[#222932] bg-[#151a1f] p-5'>
         <div className='mb-4 flex flex-wrap items-center justify-between gap-2'>
-          <span className='text-sm font-semibold text-[#f3f1ec]'>
+          <label
+            htmlFor={preferensiId}
+            className='text-sm font-semibold text-[#f3f1ec]'>
             Suasana atau Tema yang Dicari (Opsional)
-          </span>
+          </label>
           {authToken ? (
             <div className='flex items-center gap-2'>
               <span className='rounded-full border border-[#264234] bg-[#15261e] px-2.5 py-0.5 text-[11px] font-medium text-[#7dd3a8]'>
@@ -160,46 +149,15 @@ export default function RekomendasiAi({
           )}
         </div>
 
-        {!authToken && (
-          <form
-            onSubmit={handleLogin}
-            className='mb-4 flex flex-wrap items-end gap-2.5 rounded-md border border-[#222932] bg-[#101418] p-3.5'>
-            <div className='min-w-[140px] flex-1'>
-              <label className='mb-1 block text-xs text-[#8b95a1]'>
-                Username
-              </label>
-              <input
-                type='text'
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                className={inputCls}
-              />
-            </div>
-            <div className='min-w-[140px] flex-1'>
-              <label className='mb-1 block text-xs text-[#8b95a1]'>
-                Password
-              </label>
-              <input
-                type='password'
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className={inputCls}
-              />
-            </div>
-            <button
-              type='submit'
-              disabled={authLoading}
-              className='rounded-md bg-[#ede8dc] px-4 py-2 text-xs font-semibold text-[#111519] transition hover:bg-white disabled:opacity-50'>
-              {authLoading ? 'Masuk...' : 'Login untuk Kurator'}
-            </button>
-            {authError && (
-              <p className='w-full text-xs text-[#e08b8b]'>{authError}</p>
-            )}
-          </form>
-        )}
+        <AiAuthBar
+          token={authToken}
+          onSetToken={onSetAuthToken}
+          buttonLabel='Login untuk Kurator'
+        />
 
         <form onSubmit={handleMintaRekomendasi} className='space-y-3'>
           <input
+            id={preferensiId}
             type='text'
             value={preferensi}
             onChange={(e) => setPreferensi(e.target.value)}
@@ -277,6 +235,7 @@ export default function RekomendasiAi({
               const sudahAda =
                 judulDiKoleksi.has(key) || ditambahkan[key] === 'done';
               const sedangSimpan = ditambahkan[key] === 'loading';
+              const gagalSimpan = ditambahkan[key] === 'error';
 
               return (
                 <article
@@ -320,6 +279,14 @@ export default function RekomendasiAi({
                   </div>
 
                   <div className='mt-5 border-t border-[#202730] pt-3.5'>
+                    {gagalSimpan && (
+                      <p
+                        role='alert'
+                        className='mb-2 text-xs text-[#e08b8b]'>
+                        Gagal menyimpan ke Watchlist. Pastikan sesi login aktif
+                        lalu coba lagi.
+                      </p>
+                    )}
                     <button
                       type='button'
                       disabled={sudahAda || sedangSimpan}
@@ -333,7 +300,9 @@ export default function RekomendasiAi({
                         ? 'Tersimpan di Watchlist / Koleksi'
                         : sedangSimpan
                           ? 'Menyimpan...'
-                          : '+ Simpan ke Watchlist'}
+                          : gagalSimpan
+                            ? 'Coba Simpan Lagi'
+                            : '+ Simpan ke Watchlist'}
                     </button>
                   </div>
                 </article>
