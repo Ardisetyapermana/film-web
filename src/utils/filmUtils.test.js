@@ -5,6 +5,7 @@ import {
   hitungStatistikFilm,
   validasiFilm,
   filterFilm,
+  kelompokkanDiaryPerBulan,
 } from './filmUtils';
 
 const sampleFilm = [
@@ -196,5 +197,32 @@ describe('filterFilm', () => {
     // Assert
     expect(hasilInvalid).toEqual([]);
     expect(hasilTidakCocok).toEqual([]);
+  });
+});
+
+describe('kelompokkanDiaryPerBulan', () => {
+  it('mengelompokkan entri diary per bulan dan mengurutkan dari tanggal terbaru (happy path)', () => {
+    // Arrange
+    const entries = [
+      { id: 1, tanggalTonton: '2026-11-12', rating: 8.8 },
+      { id: 2, tanggalTonton: '2026-12-03', rating: 9.0 },
+      { id: 3, tanggalTonton: '2026-12-20', rating: 9.2 },
+    ];
+
+    // Act
+    const grup = kelompokkanDiaryPerBulan(entries);
+
+    // Assert
+    expect(grup).toHaveLength(2);
+    expect(grup[0].key).toBe('2026-12');
+    expect(grup[0].items.map((e) => e.id)).toEqual([3, 2]);
+    expect(grup[1].key).toBe('2026-11');
+    expect(grup[1].items.map((e) => e.id)).toEqual([1]);
+  });
+
+  it('mengembalikan array kosong jika input kosong atau bukan array (edge/invalid case)', () => {
+    // Arrange & Act & Assert
+    expect(kelompokkanDiaryPerBulan([])).toEqual([]);
+    expect(kelompokkanDiaryPerBulan(null)).toEqual([]);
   });
 });

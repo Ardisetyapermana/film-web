@@ -8,12 +8,33 @@ datasource db {
 }
 
 model Film {
-  id        Int      @id @default(autoincrement())
-  judul     String
-  sutradara String
-  tahun     Int
-  genre     String
-  rating    Float
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id            Int          @id @default(autoincrement())
+  judul         String
+  sutradara     String
+  tahun         Int
+  genre         String
+  rating        Float        @default(0)
+  posterUrl     String?
+  status        String       @default("WATCHED")
+  ulasan        String?
+  tanggalTonton DateTime?
+  favorit       Boolean      @default(false)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  diaryEntries  DiaryEntry[]
+}
+
+model DiaryEntry {
+  id            Int      @id @default(autoincrement())
+  filmId        Int
+  film          Film     @relation(fields: [filmId], references: [id], onDelete: Cascade)
+  tanggalTonton DateTime @default(now())
+  rating        Float    @default(0)
+  ulasan        String?
+  rewatch       Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([filmId])
+  @@index([tanggalTonton])
 }

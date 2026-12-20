@@ -7,21 +7,27 @@ import {
   ParseIntPipe,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
-import { FilmService } from './film.service.js';
+import { FilmService, type FilmData } from './film.service.js';
 
 @Controller('film')
 export class FilmController {
   constructor(private readonly filmService: FilmService) {}
 
   @Get()
-  findAll() {
-    return this.filmService.findAll();
+  findAll(@Query('status') status?: string) {
+    return this.filmService.findAll(status);
   }
 
-  @Get('statistik') // harus di atas ':id'
+  @Get('statistik')
   statistik() {
     return this.filmService.statistik();
+  }
+
+  @Post('sync-poster')
+  syncPosters() {
+    return this.filmService.syncPostersFromTmdb();
   }
 
   @Get(':id')
@@ -30,12 +36,12 @@ export class FilmController {
   }
 
   @Post()
-  create(@Body() body: any) {
+  create(@Body() body: FilmData) {
     return this.filmService.create(body);
   }
 
   @Patch(':id')
-  update(@Param('id', ParseIntPipe) id: number, @Body() body: any) {
+  update(@Param('id', ParseIntPipe) id: number, @Body() body: Partial<FilmData>) {
     return this.filmService.update(id, body);
   }
 
