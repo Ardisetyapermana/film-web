@@ -1,21 +1,44 @@
 # CineList (`film-web`)
 
-Aplikasi katalog film full-stack yang dikembangkan secara bertahap untuk mata kuliah Pemrograman Web:
+Aplikasi jurnal, katalog film, watchlist, diary tontonan kronologis, dan asisten AI kurator film full-stack yang dikembangkan secara bertahap untuk mata kuliah Pemrograman Web:
 
 - **Frontend**: React 19, Vite 8, Tailwind CSS v4, React Router v7, dan Vitest 5.
-- **Backend**: NestJS 12, Prisma ORM 6, dan PostgreSQL (`backend/`).
+- **Backend**: NestJS 12, Prisma ORM 6, PostgreSQL (lokal & Neon Serverless), Groq API (`openai/gpt-oss-120b`), dan TMDB API (`backend/`).
+- **Deployment Production**: Vercel (Frontend SPA & Backend Serverless terpisah) + Neon Serverless PostgreSQL (`ap-southeast-1`).
 
-Repository: `https://github.com/Ardisetyapermana/film-web`
+### Tautan Aktif (Live Production)
+
+| Layanan | Platform | URL |
+|---|---|---|
+| **Frontend (SPA)** | Vercel (`Vite`) | https://film-web-lrxc.vercel.app |
+| **Backend (REST API)** | Vercel Serverless (`NestJS`) | https://film-web-cyan.vercel.app ([`/health`](https://film-web-cyan.vercel.app/health) · [`/film`](https://film-web-cyan.vercel.app/film)) |
+| **Database Production** | Neon Serverless PostgreSQL | Region Singapore (`ap-southeast-1`, TLS `sslmode=require`) |
+| **Repository GitHub** | GitHub | https://github.com/Ardisetyapermana/film-web |
+
+## Tampilan Terbaru (Production)
+
+### Dashboard (`Live DB` — Favorite Films & Statistik)
+![Dashboard CineList Live](docs/screenshots-pekan-14/01-live-dashboard.png)
+
+### Katalog Films & Diary Tontonan Kronologis
+![Katalog Films Live](docs/screenshots-pekan-14/02-live-films.png)
+![Diary Tontonan Live](docs/screenshots-pekan-14/03-live-diary.png)
+
+### Fitur AI di Production (Kurator Film & Ekstrak Catatan Human-in-the-Loop)
+![Kurator Film AI Live](docs/screenshots-pekan-14/04-live-ai-kurator.png)
+![Ekstrak Catatan AI Human-in-the-Loop Live](docs/screenshots-pekan-14/05-live-ai-ekstrak.png)
 
 ## Daftar Isi
 
-1. [Struktur Proyek](#struktur-proyek)
-2. [Cara Menjalankan Proyek](#cara-menjalankan-proyek)
-3. [Week 4 & 6 — Frontend React & Tailwind CSS](#week-4--6--frontend-react--tailwind-css)
-4. [Week 9 & 10 — Backend REST API (NestJS + Prisma + PostgreSQL)](#week-9--10--backend-rest-api-nestjs--prisma--postgresql)
-5. [Week 12 — Testing + Optimisasi Performa Frontend](#week-12--testing--optimisasi-performa-frontend)
-6. [Week 13 — Integrasi Layanan AI Berbasis API (Groq + Human-in-the-Loop)](#week-13--integrasi-layanan-ai-berbasis-api-groq--human-in-the-loop)
-7. [Pengembangan Lanjutan — Diary Kronologis, Integrasi TMDB, & Hardening](#pengembangan-lanjutan--diary-kronologis-integrasi-tmdb--hardening)
+1. [Tampilan Terbaru (Production)](#tampilan-terbaru-production)
+2. [Struktur Proyek](#struktur-proyek)
+3. [Cara Menjalankan Proyek](#cara-menjalankan-proyek)
+4. [Week 4 & 6 — Frontend React & Tailwind CSS](#week-4--6--frontend-react--tailwind-css)
+5. [Week 9 & 10 — Backend REST API (NestJS + Prisma + PostgreSQL)](#week-9--10--backend-rest-api-nestjs--prisma--postgresql)
+6. [Week 12 — Testing + Optimisasi Performa Frontend](#week-12--testing--optimisasi-performa-frontend)
+7. [Week 13 — Integrasi Layanan AI Berbasis API (Groq + Human-in-the-Loop)](#week-13--integrasi-layanan-ai-berbasis-api-groq--human-in-the-loop)
+8. [Pengembangan Lanjutan — Diary Kronologis, Integrasi TMDB, & Hardening](#pengembangan-lanjutan--diary-kronologis-integrasi-tmdb--hardening)
+9. [Week 14 — Deployment Aplikasi Web Full-Stack ke Production (Vercel + Neon)](#week-14--deployment-aplikasi-web-full-stack-ke-production-vercel--neon)
 
 ---
 
@@ -23,6 +46,8 @@ Repository: `https://github.com/Ardisetyapermana/film-web`
 
 ```text
 film-web/
+├─ .env.example          # Template variabel frontend (VITE_API_URL)
+├─ vercel.json           # Konfigurasi SPA rewrite React Router di Vercel
 ├─ src/
 │  ├─ components/        # Navbar, KartuFilm (React.memo), FormFilm, DetailFilmModal,
 │  │                     # DiaryEntryModal, LoginModal, AiAuthBar, ErrorBoundary
@@ -35,8 +60,14 @@ film-web/
 │  │                     # filmApi.js, diaryApi.js, aiApi.js
 │  └─ utils/             # Fungsi murni (filmUtils.js) & unit test (filmUtils.test.js)
 ├─ backend/
+│  ├─ api/               # Entrypoint serverless Vercel (index.mjs -> dist/vercel.js)
+│  ├─ public/            # Output directory statis untuk Vercel Serverless (.gitkeep)
 │  ├─ prisma/            # schema.prisma (Film 1→N DiaryEntry), migrations/, seed.mjs
+│  ├─ vercel.json        # Konfigurasi build, maxDuration (30s), & rewrite serverless
 │  └─ src/
+│     ├─ bootstrap.ts    # Konfigurasi bersama CORS, trust proxy, security headers & rate limit
+│     ├─ main.ts         # Entrypoint server lokal / Node (bind 0.0.0.0)
+│     ├─ vercel.ts       # Cached NestJS Express handler untuk Vercel Serverless
 │     ├─ ai/             # AiController, AiService (Groq), DTO & normalizer
 │     ├─ auth/           # AuthController, AuthService (scrypt + HMAC token), ApiAuthGuard
 │     ├─ common/         # security.middleware.ts (security headers & rate limiter)
@@ -45,9 +76,10 @@ film-web/
 │     ├─ integrations/   # IntegrationsModule & TmdbService (poster & metadata TMDB)
 │     └─ prisma/         # PrismaModule & PrismaService
 ├─ docs/
-│  ├─ screenshots/       # Screenshot Week 12 (unit test, Lighthouse, desktop & mobile)
+│  ├─ screenshots/          # Screenshot Week 12 (unit test, Lighthouse, desktop & mobile)
 │  ├─ screenshots-pekan-13/ # Screenshot pengujian AI Week 13
-│  └─ *.png              # Screenshot Week 4–6 & Week 9–10
+│  ├─ screenshots-pekan-14/ # Screenshot live production, AI, & DevTools Network CORS Week 14
+│  └─ *.png                 # Screenshot Week 4–6 & Week 9–10
 ├─ public/
 │  └─ robots.txt
 └─ README.md
@@ -58,31 +90,36 @@ film-web/
 ## Cara Menjalankan Proyek
 
 ### Frontend
+Salin `.env.example` menjadi `.env` (opsional, default mengarah ke `http://localhost:3000`):
 ```bash
 npm install
 npm run dev       # http://localhost:5173
-npm run lint      # ESLint check
-npm test          # Menjalankan unit test Vitest (13 test case)
-npm run build     # Build produksi
+npm run lint      # ESLint check (0 error)
+npm test          # Unit test Vitest (13 test case)
+npm run build     # Build produksi (dist/)
 ```
 
 ### Backend
 Salin `backend/.env.example` menjadi `backend/.env` dan lengkapi variabel berikut:
-- `DATABASE_URL` — koneksi PostgreSQL `film_db`
+- `NODE_ENV` (`development` | `production`) & `PORT` (default `3000`)
+- `DATABASE_URL` — koneksi PostgreSQL lokal atau Neon (`?sslmode=require`)
 - `GROQ_API_KEY` & `GROQ_MODEL` (default: `openai/gpt-oss-120b`) — untuk fitur AI Ekstrak & Kurator
 - `TMDB_API_KEY` — TMDB API key v3 atau Read Access Token v4 untuk poster & metadata film
 - `AUTH_SECRET` — secret HMAC token (wajib diisi saat `NODE_ENV=production`)
-- `DEMO_USER`, `DEMO_PASS` / `DEMO_PASS_HASH` (`salt:hexScryptHash`) — kredensial akun demo
+- `DEMO_USER`, `DEMO_PASS` / `DEMO_PASS_HASH` (`salt:hexScryptHash`) — kredensial akun (wajib diisi saat `NODE_ENV=production`)
 - `CORS_ORIGINS` — daftar origin frontend yang diizinkan (dipisah koma)
 
 ```bash
 cd backend
 npm install
 npx prisma generate
-npx prisma migrate dev
-npm run start:dev # http://localhost:3000
-npm test          # Unit test backend (Vitest)
-npm run lint      # Type-aware lint (oxlint)
+npx prisma migrate dev   # Migrasi lokal (di production gunakan: npm run prisma:deploy)
+npm run prisma:seed      # Isi 2 film awal + entri diary (idempoten)
+npm run start:dev        # http://localhost:3000
+npm run start:prod       # Menjalankan hasil build (node dist/main.js)
+npm test                 # Unit test backend (Vitest — 20 test)
+npm run test:e2e         # E2E test backend
+npm run lint             # Type-aware lint (oxlint)
 ```
 
 ---
@@ -348,6 +385,7 @@ Setelah pekan 13, CineList diperluas agar mendukung alur pencatatan film lengkap
 
 | Method | Endpoint | Proteksi | Keterangan |
 |---|---|---|---|
+| `GET` | `/`, `/health` | Publik | Status liveness layanan API (tanpa query DB agar hemat compute serverless) |
 | `POST` | `/auth/login` | Publik (Rate-limited 15/mnt) | Login dengan verifikasi `scrypt` (`timingSafeEqual`) menghasilkan Bearer token |
 | `GET` | `/film`, `/film/:id`, `/film/statistik` | Publik | Membaca katalog film, detail riwayat diary, dan statistik |
 | `POST` | `/film`, `/film/sync-poster` | `ApiAuthGuard` + DTO | Mencatat film baru / rewatch & sinkronisasi poster TMDB (batch) |
@@ -357,5 +395,39 @@ Setelah pekan 13, CineList diperluas agar mendukung alur pencatatan film lengkap
 | `POST` | `/ai/ekstrak-film`, `/ai/rekomendasi` | `ApiAuthGuard` (Rate-limited 25/mnt) | Ekstraksi draf form & kurator rekomendasi berbasis Groq |
 
 ### Penguatan Kualitas & Keamanan
-- **Backend**: hashing password `crypto.scryptSync` + `timingSafeEqual`, fail-fast `AUTH_SECRET` di mode produksi, middleware security headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`), CORS berbasis `CORS_ORIGINS`, rate limiter pada `/auth/login` dan `/ai/*`, DTO runtime validation di `/film` dan `/diary`, serta NestJS `Logger`.
-- **Frontend**: HTTP client terpusat (`src/services/httpClient.js`), `ErrorBoundary`, halaman fallback 404 (`NotFound`), `LoginModal` terpadu saat menerima `401`, initial loading state tanpa kilasan data fallback, serta atribut aksesibilitas ARIA (`role="dialog"`, `aria-modal`, `aria-labelledby`, pasangan `htmlFor`/`id`).
+- **Backend**: hashing password `crypto.scryptSync` + `timingSafeEqual`, fail-fast `AUTH_SECRET` & `DEMO_PASS` di mode produksi, middleware security headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Cross-Origin-Resource-Policy: cross-origin`, `Permissions-Policy`), CORS berbasis `CORS_ORIGINS`, rate limiter pada `/auth/login` dan `/ai/*`, DTO runtime validation di `/film` dan `/diary`, serta NestJS `Logger`.
+- **Frontend**: HTTP client terpusat (`src/services/httpClient.js`), `ErrorBoundary`, halaman fallback 404 (`NotFound`), `LoginModal` terpadu saat menerima `401`, penghapusan kredensial default dari kode client, initial loading state tanpa kilasan data fallback, serta atribut aksesibilitas ARIA (`role="dialog"`, `aria-modal`, `aria-labelledby`, pasangan `htmlFor`/`id`).
+
+---
+
+## Week 14 — Deployment Aplikasi Web Full-Stack ke Production (Vercel + Neon)
+
+Deployment penuh aplikasi CineList ke lingkungan production dengan pemisahan domain frontend, backend API, dan database PostgreSQL terkelola:
+
+### 1. Arsitektur Production
+```text
+[Browser Pengguna]
+       │ HTTPS (SPA + vercel.json rewrite)
+       ▼
+[Frontend: Vercel — https://film-web-lrxc.vercel.app]
+       │ HTTPS Fetch + CORS Allowlist + Bearer Token
+       ▼
+[Backend: Vercel Serverless NestJS — https://film-web-cyan.vercel.app]
+  ├─ src/bootstrap.ts (CORS_ORIGINS, trust proxy, security headers, rate limit)
+  ├─ src/vercel.ts & api/index.mjs (cached NestJS Express handler, maxDuration 30s)
+  └─ Prisma Client (binaryTargets: native + rhel-openssl-3.0.x)
+       ├──▶ [Database: Neon Serverless PostgreSQL (ap-southeast-1, TLS)]
+       ├──▶ [AI Provider: Groq API (openai/gpt-oss-120b)]
+       └──▶ [Metadata & Poster: TMDB API]
+```
+
+### 2. Ringkasan Audit Konfigurasi & Database Production
+- **Isolasi Environment Variables**: seluruh secret (`DATABASE_URL`, `GROQ_API_KEY`, `TMDB_API_KEY`, `AUTH_SECRET`, `DEMO_USER`, `DEMO_PASS`, `CORS_ORIGINS`) disimpan sebagai variabel **Sensitive** di Vercel; file `.env` diblokir di `.gitignore` root & backend; password default dihapus dari komponen client (`LoginModal.jsx`, `AiAuthBar.jsx`).
+- **Migrasi Production Aman**: basis data **Neon PostgreSQL** dimigrasi menggunakan `npx prisma migrate deploy` (non-interaktif, tanpa reset data) melalui *Direct connection string* di luar startup serverless, lalu diisi data awal idempoten via `npm run prisma:seed`.
+- **CORS Lintas Origin Terverifikasi**:
+  - `GET /film` & `GET /diary` dari `Origin: https://film-web-lrxc.vercel.app` → **`200 OK`** (`Access-Control-Allow-Origin: https://film-web-lrxc.vercel.app`, `Vary: Origin`).
+  - Preflight `OPTIONS /ai/rekomendasi` → **`204 No Content`** (`Access-Control-Allow-Methods: GET,POST,PATCH,DELETE,OPTIONS`, `Access-Control-Allow-Headers: Content-Type,Authorization`).
+  - Origin asing (`https://evil-domain.example`) ditolak otomatis oleh allowlist `CORS_ORIGINS`.
+
+### 3. Bukti Tab Network Chrome DevTools (CORS Production)
+![Bukti Tab Network Chrome DevTools CORS Production](docs/screenshots-pekan-14/06-devtools-network-cors.png)
